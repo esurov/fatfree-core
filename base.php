@@ -2384,10 +2384,14 @@ final class Base extends Prefab implements ArrayAccess {
 		);
 		set_error_handler(
 			function($level,$text,$file,$line) {
-				// Deprecations are not fatal: hand them to PHP's standard
-				// handler so they are logged, and carry on
-				if ($level & (E_DEPRECATED|E_USER_DEPRECATED))
-					return FALSE;
+				// Deprecations are not fatal and never displayed: log them
+				// (if logging is on) and carry on
+				if ($level & (E_DEPRECATED|E_USER_DEPRECATED)) {
+					if (ini_get('log_errors'))
+						error_log('PHP Deprecated:  '.$text.
+							' in '.$file.' on line '.$line);
+					return TRUE;
+				}
 				if ($level & error_reporting()) {
 					$trace=$this->trace(null, false);
 					array_unshift($trace,['file'=>$file,'line'=>$line]);
