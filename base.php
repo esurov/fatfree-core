@@ -1793,7 +1793,8 @@ final class Base extends Prefab implements ArrayAccess {
 					$result=$this->call($handler,[$this,$args,$handler],
 						'beforeroute,afterroute');
 					$body=ob_get_clean();
-					if (isset($cache) && !error_get_last()) {
+					if (isset($cache) && (!($e=error_get_last()) ||
+						$e['type'] & (E_DEPRECATED|E_USER_DEPRECATED))) {
 						// Save to cache backend
 						$cache->set($hash,[
 							// Remove cookies
@@ -2250,7 +2251,8 @@ final class Base extends Prefab implements ArrayAccess {
 	**/
 	function unload($cwd) {
 		chdir($cwd);
-		if (!($error=error_get_last()) &&
+		if ((!($error=error_get_last()) ||
+			$error['type'] & (E_DEPRECATED|E_USER_DEPRECATED)) &&
 			session_status()==PHP_SESSION_ACTIVE)
 			session_commit();
 		foreach ($this->locks as $lock)
@@ -2369,7 +2371,7 @@ final class Base extends Prefab implements ArrayAccess {
 		@ini_set('magic_quotes_gpc',0);
 		@ini_set('register_globals',0);
 		// Intercept errors/exceptions; PHP5.3-compatible
-		$check=error_reporting((E_ALL|E_STRICT)&~(E_NOTICE|E_USER_NOTICE|E_WARNING));
+		$check=error_reporting(E_ALL&~(E_NOTICE|E_USER_NOTICE|E_WARNING));
 		set_exception_handler(
 			function($obj) {
 				/** @var Exception $obj */
@@ -2382,6 +2384,10 @@ final class Base extends Prefab implements ArrayAccess {
 		);
 		set_error_handler(
 			function($level,$text,$file,$line) {
+				// Deprecations are not fatal: hand them to PHP's standard
+				// handler so they are logged, and carry on
+				if ($level & (E_DEPRECATED|E_USER_DEPRECATED))
+					return FALSE;
 				if ($level & error_reporting()) {
 					$trace=$this->trace(null, false);
 					array_unshift($trace,['file'=>$file,'line'=>$line]);
@@ -2589,7 +2595,8 @@ final class Base extends Prefab implements ArrayAccess {
 				$global=>preg_match('/SERVER|ENV/',$global)?$sync:[]
 			];
 		}
-		if ($check && $error=error_get_last())
+		if ($check && ($error=error_get_last()) &&
+			!($error['type'] & (E_DEPRECATED|E_USER_DEPRECATED)))
 			// Error detected
 			$this->error(500,
 				sprintf(self::E_Fatal,$error['message']),[$error]);
